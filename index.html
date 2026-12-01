@@ -677,7 +677,15 @@ html.intro-done #intro{display:none !important}
   animation:ledPulse 1.6s ease-in-out infinite;
 }
 @keyframes marqueeMove{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--mq-shift,50%)))}}
-@media (prefers-reduced-motion: reduce){.marquee-track{animation:none}.marquee-track .sep{animation:none}}
+@media (prefers-reduced-motion: reduce){
+  /* A stopped track is a strip cut off mid-word, so let it wrap into a
+     plain centred list - the same words, just no travel. */
+  .marquee{overflow:visible}
+  .marquee-track{animation:none;width:auto;white-space:normal;flex-wrap:wrap;justify-content:center;direction:rtl}
+  .marquee-track .mq-set{flex-wrap:wrap;justify-content:center;padding-inline-end:0}
+  .marquee-track .mq-set:not(:first-child){display:none}
+  .marquee-track .sep{animation:none}
+}
 
 /* reveal */
 .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s ease, transform .7s ease}
@@ -1034,10 +1042,33 @@ html.stop-motion *{animation:none !important;transition:none !important}
 html.stop-motion #intro{display:none !important}
 
 @media (prefers-reduced-motion: reduce){
-  .reveal{opacity:1;transform:none;transition:none}
+  /* "Reduce" is not "remove": a cross-fade carries no movement, so the
+     sections still arrive rather than being painted flat from the start.
+     Only the travel goes. Anyone who wants everything frozen has the
+     accessibility panel's "עצירת אנימציות", which still kills the lot. */
+  .reveal{opacity:0;transform:none;transition:opacity .45s ease}
+  .reveal.in{opacity:1}
   .wa-float::after{animation:none}
 }
+
+@media (pointer:coarse){
+  /* These text links were 23-25px tall - exactly their own text - which is
+     under the 24px WCAG 2.5.8 asks for and well under a thumb. Padding the
+     touch area does push the rows a little further apart on touch screens;
+     that is the trade, and it only applies where there is no mouse. */
+  .card-cta,.proj-link,.proj-case,.foot-links a,.foot-links button,.logo{
+    display:inline-flex;align-items:center;min-height:34px;
+  }
+  .foot-links{gap:14px 20px}
+}
 </style>
+<noscript><style>
+  /* Every section starts at opacity:0 and is revealed by an observer, so
+     without JS the page paints blank. Show everything instead. */
+  .reveal{opacity:1 !important;transform:none !important}
+  #intro{display:none !important}
+  .marquee-track{animation:none}
+</style></noscript>
 <script>
 // Runs before the intro paints: returning visitors skip the 6s animation
 // entirely. Storage can throw (private mode / blocked cookies), so any
