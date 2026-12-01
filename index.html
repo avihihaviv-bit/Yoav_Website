@@ -266,7 +266,12 @@ body{
 }
 body::before{
   content:"";
-  position:fixed;inset:0;z-index:-2;pointer-events:none;
+  position:fixed;z-index:-2;pointer-events:none;
+  --led-tile:80px;
+  /* The twinkle animates opacity, so it outranks any plain opacity
+     declaration - the light-theme and mobile values below were being
+     ignored. Both keyframes read this variable instead. */
+  --led-op:.32;
   background-image:
     radial-gradient(circle, rgba(242,169,59,.7) 0 1px, transparent 1.6px),
     radial-gradient(circle, rgba(94,234,212,.55) 0 1px, transparent 1.6px),
@@ -274,17 +279,21 @@ body::before{
     radial-gradient(circle, rgba(94,234,212,.12) 0 4px, transparent 5px);
   background-size: 80px 80px, 80px 80px, 80px 80px, 80px 80px;
   background-position: 0 0, 40px 40px, 0 0, 40px 40px;
-  opacity:.32;
+  opacity:var(--led-op);
+  /* Oversized by more than one tile so the drift never exposes an edge. */
+  inset:calc(-1 * var(--led-tile)); 
   animation:ledFieldTwinkle 6s ease-in-out infinite, ledFieldDrift 50s linear infinite;
 }
-html[data-theme="light"] body::before{opacity:.16}
+html[data-theme="light"] body::before{--led-op:.16}
 @media(max-width:640px){
-  body::before{background-size: 62px 62px, 62px 62px, 62px 62px, 62px 62px; opacity:.24}
+  body::before{--led-tile:62px;--led-op:.24;background-size: 62px 62px, 62px 62px, 62px 62px, 62px 62px}
 }
-@keyframes ledFieldTwinkle{0%,100%{opacity:.32}50%{opacity:.42}}
+@keyframes ledFieldTwinkle{0%,100%{opacity:var(--led-op)}50%{opacity:calc(var(--led-op) * 1.32)}}
+/* Drifting by exactly one tile loops seamlessly, and as a transform it
+   runs on the compositor instead of repainting the whole viewport. */
 @keyframes ledFieldDrift{
-  0%{background-position: 0 0, 40px 40px, 0 0, 40px 40px}
-  100%{background-position: 80px 80px, 120px 120px, 80px 80px, 120px 120px}
+  from{transform:translate3d(0,0,0)}
+  to{transform:translate3d(var(--led-tile),var(--led-tile),0)}
 }
 @media (prefers-reduced-motion: reduce){body::before{animation:none}}
 h1,h2,h3,h4{font-family:'Rubik',sans-serif;line-height:1.2;letter-spacing:-.01em}
@@ -311,10 +320,13 @@ html[data-theme="light"] .section-deep{background:rgba(239,233,218,.6)}
   border:1px solid var(--line-strong);background:var(--surface);font-size:13px;color:var(--text-muted);
   margin-bottom:18px;
 }
-.avail-dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.6);animation:availPulse 1.8s ease-in-out infinite}
+.avail-dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.6);position:relative}
+.avail-dot::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px rgba(46,204,113,.6);animation:availPulse 1.8s ease-in-out infinite}
+/* Same spreading ring, drawn once on a pseudo-element and scaled, rather
+   than a box-shadow redrawn every frame. */
 @keyframes availPulse{
-  0%,100%{box-shadow:0 0 0 0 rgba(46,204,113,.55)}
-  50%{box-shadow:0 0 0 6px rgba(46,204,113,0)}
+  0%,100%{transform:scale(1);opacity:.6}
+  50%{transform:scale(2.6);opacity:0}
 }
 h2.section-title{font-size:clamp(28px,4vw,42px);font-weight:800;margin-bottom:16px;position:relative;display:inline-block}
 .section-sub{color:var(--text-muted);font-size:18px;max-width:640px;margin-bottom:56px}
@@ -351,10 +363,12 @@ h2.section-title{font-size:clamp(28px,4vw,42px);font-weight:800;margin-bottom:16
   background:linear-gradient(120deg, transparent, rgba(255,255,255,.6), transparent);
   transform:skewX(-20deg);animation:shineSweep 3.6s ease-in-out infinite;
 }
+/* Was animating `left`, which relaid out both buttons ~22 times a second.
+   Same travel expressed as a transform: the sweep is 35% of the button
+   wide and crosses 190% of it, hence 542.857% of its own width. */
 @keyframes shineSweep{
-  0%{left:-60%}
-  45%{left:130%}
-  100%{left:130%}
+  0%{transform:translateX(0) skewX(-20deg)}
+  45%,100%{transform:translateX(542.857%) skewX(-20deg)}
 }
 @media (prefers-reduced-motion: reduce){.btn-outline::after,.btn-whatsapp::after{animation:none;display:none}}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px}
@@ -672,9 +686,15 @@ html.intro-done #intro{display:none !important}
 }
 .mq-set{display:flex;align-items:center;gap:20px;padding-inline-end:20px;direction:rtl;flex:none}
 .marquee-track .sep{
-  display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;
-  background:var(--gold);box-shadow:0 0 8px 2px rgba(242,169,59,.7);
-  animation:ledPulse 1.6s ease-in-out infinite;
+  display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;position:relative;
+  background:var(--gold);box-shadow:0 0 6px 2px rgba(242,169,59,.75);
+}
+/* The bright end of the pulse sits on its own layer and is faded in and
+   out, so the glow is rasterised twice instead of on every frame. */
+.marquee-track .sep::after{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  box-shadow:0 0 13px 5px rgba(242,169,59,1);
+  opacity:0;animation:ledPulse 1.6s ease-in-out infinite;
 }
 @keyframes marqueeMove{from{transform:translateX(0)}to{transform:translateX(calc(-1 * var(--mq-shift,50%)))}}
 @media (prefers-reduced-motion: reduce){
@@ -710,12 +730,11 @@ html.intro-done #intro{display:none !important}
 }
 .led-hover:hover::before{
   opacity:1;transform:scale(1);
-  animation:ledPulse 1.3s ease-in-out infinite;
+  box-shadow:0 0 6px 2px rgba(242,169,59,.75);
+  animation:ledHoverPulse 1.3s ease-in-out infinite;
 }
-@keyframes ledPulse{
-  0%,100%{box-shadow:0 0 6px 2px rgba(242,169,59,.75)}
-  50%{box-shadow:0 0 13px 5px rgba(242,169,59,1)}
-}
+@keyframes ledHoverPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
+@keyframes ledPulse{0%,100%{opacity:0}50%{opacity:1}}
 @media (prefers-reduced-motion: reduce){.led-hover:hover::before{animation:none}}
 
 .card{
@@ -792,7 +811,8 @@ html.intro-done #intro{display:none !important}
   background:var(--bg);border:1px solid var(--line-strong);border-radius:99px;
   padding:5px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:var(--text-muted);
 }
-.live-dot{width:6px;height:6px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.6);animation:availPulse 1.8s ease-in-out infinite}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.6);position:relative}
+.live-dot::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px rgba(46,204,113,.6);animation:availPulse 1.8s ease-in-out infinite}
 .proj-body{padding:24px 26px}
 .proj-body .kind{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--cyan);letter-spacing:.08em;margin-bottom:8px;display:block}
 .proj-body h3{font-size:20px;margin-bottom:10px}
@@ -942,7 +962,8 @@ details p{padding-bottom:18px;color:var(--text-muted);font-size:15px}
   text-align:center;margin-top:38px;color:var(--text-muted);font-size:14.5px;
   font-family:'IBM Plex Mono',monospace;letter-spacing:.03em;
 }
-.about-note-dot{width:7px;height:7px;border-radius:50%;background:#2ecc71;box-shadow:0 0 8px 2px rgba(46,204,113,.6);animation:availPulse 1.8s ease-in-out infinite}
+.about-note-dot{width:7px;height:7px;border-radius:50%;background:#2ecc71;box-shadow:0 0 8px 2px rgba(46,204,113,.6);position:relative}
+.about-note-dot::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px rgba(46,204,113,.6);animation:availPulse 1.8s ease-in-out infinite}
 
 @media (prefers-reduced-motion: reduce){
   .about-card-outer{transition:none;opacity:1;transform:none}
